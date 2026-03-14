@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ikara · Call Log</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Syne+Mono&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0d0b09; --surface:#161310; --card:#1e1a16; --border:#2e2820;
+  --muted:#5a5248; --text:#f0ebe3; --sub:#8a8078;
+  --rust:#c4581e; --rust-dim:#7a3510; --amber:#d4921a;
+  --green:#3a8c58; --green-dim:#1e4a30; --red:#c44040; --input-bg:#13110e;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;font-size:14px;min-height:100vh;padding-bottom:80px}
+
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:100}
+.brand{font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--rust);font-weight:600}
+.tool-name{font-size:15px;font-weight:700;color:var(--text);margin-top:1px}
+.topbar-right{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.date-display{font-family:'Syne Mono',monospace;font-size:10px;color:var(--sub)}
+.sync-pill{font-family:'Syne Mono',monospace;font-size:9px;padding:2px 8px;letter-spacing:.08em}
+.sync-pill.ok{background:var(--green-dim);color:#7ee8a2}
+.sync-pill.queue{background:#2a220e;color:var(--amber)}
+.sync-pill.nosync{background:#2a1010;color:#e88080}
+.sync-pill.nourl{background:var(--card);color:var(--muted);border:1px solid var(--border)}
+
+.scoreboard{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);border-bottom:1px solid var(--border)}
+.score-cell{background:var(--surface);padding:12px 8px;text-align:center}
+.score-val{font-size:24px;font-weight:800;line-height:1;color:var(--text)}
+.score-val.green{color:var(--green)}.score-val.amber{color:var(--amber)}.score-val.rust{color:var(--rust)}
+.score-lbl{font-size:8px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+
+.progress-wrap{background:var(--surface);padding:10px 16px;border-bottom:1px solid var(--border)}
+.progress-label{display:flex;justify-content:space-between;font-size:10px;color:var(--sub);margin-bottom:5px;font-family:'Syne Mono',monospace}
+.progress-label span{color:var(--rust);font-weight:600}
+.progress-track{width:100%;height:6px;background:var(--border);overflow:hidden}
+.progress-fill{height:100%;background:var(--rust);transition:width .4s ease}
+.progress-fill.done{background:var(--green)}
+
+.queue-banner{background:#2a220e;border-bottom:1px solid var(--amber);padding:8px 16px;font-size:11px;color:var(--amber);font-family:'Syne Mono',monospace;display:none;justify-content:space-between;align-items:center}
+.queue-banner.show{display:flex}
+.retry-btn{background:var(--amber);color:var(--bg);border:none;padding:4px 10px;font-family:'Syne Mono',monospace;font-size:10px;font-weight:700;cursor:pointer}
+
+.tabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:68px;z-index:99}
+.tab{flex:1;padding:11px 4px;text-align:center;font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;font-weight:600}
+.tab.active{color:var(--rust);border-bottom-color:var(--rust)}
+.tab-content{display:none}.tab-content.active{display:block}
+
+.section-hdr{padding:14px 16px 10px;font-size:9px;letter-spacing:.28em;text-transform:uppercase;color:var(--muted);font-family:'Syne Mono',monospace;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+
+.form-wrap{padding:16px;background:var(--surface);border-bottom:2px solid var(--rust-dim)}
+.form-row{margin-bottom:13px}.form-row:last-child{margin-bottom:0}
+label{display:block;font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:var(--sub);margin-bottom:5px;font-family:'Syne Mono',monospace}
+input[type="text"],input[type="time"],textarea,select{width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);font-family:'Syne',sans-serif;font-size:14px;padding:11px 13px;outline:none;border-radius:0;-webkit-appearance:none;appearance:none;transition:border-color .15s}
+input:focus,textarea:focus,select:focus{border-color:var(--rust)}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235a5248' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;padding-right:34px}
+textarea{resize:none;min-height:68px;line-height:1.5}
+.form-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.outcome-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.outcome-btn{padding:11px 6px;border:1px solid var(--border);background:var(--input-bg);color:var(--sub);font-family:'Syne',sans-serif;font-size:11px;font-weight:600;letter-spacing:.04em;cursor:pointer;text-align:center;transition:all .15s;-webkit-appearance:none;line-height:1.4}
+.outcome-btn.selected.warm{background:var(--green-dim);border-color:var(--green);color:#7ee8a2}
+.outcome-btn.selected.cold{background:#2a1a1a;border-color:var(--red);color:#e88080}
+.outcome-btn.selected.callback{background:#2a220e;border-color:var(--amber);color:#f0c060}
+.outcome-btn.selected.noanswer{background:#1a1a2a;border-color:#5a5a9a;color:#9090d0}
+
+.interest-row{display:flex;gap:6px}
+.star-btn{flex:1;padding:10px 4px;border:1px solid var(--border);background:var(--input-bg);color:var(--muted);font-size:16px;cursor:pointer;text-align:center;transition:all .15s;-webkit-appearance:none}
+.star-btn.active{background:#2a220e;border-color:var(--amber)}
+
+.submit-btn{width:100%;padding:15px;background:var(--rust);color:white;border:none;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;margin-top:16px;transition:background .15s;-webkit-appearance:none}
+.submit-btn:active{background:var(--rust-dim)}
+
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);padding:12px 22px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;transition:transform .3s cubic-bezier(.34,1.56,.64,1);z-index:999;white-space:nowrap;pointer-events:none}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast.t-green{background:var(--green);color:white}
+.toast.t-amber{background:var(--amber);color:var(--bg)}
+.toast.t-grey{background:var(--muted);color:white}
+.toast.t-red{background:var(--red);color:white}
+
+.log-wrap{padding:0 0 16px}
+.log-empty{padding:32px 16px;text-align:center;color:var(--muted);font-size:12px;line-height:1.8}
+.log-entry{border-bottom:1px solid var(--border);padding:13px 16px;position:relative;animation:slideIn .25s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.log-entry.warm-lead{border-left:3px solid var(--green)}
+.log-entry.callback-lead{border-left:3px solid var(--amber)}
+.log-entry.is-synced::after{content:'✓ synced';position:absolute;bottom:10px;right:14px;font-size:9px;color:var(--green-dim);font-family:'Syne Mono',monospace;letter-spacing:.08em}
+.log-entry.is-pending::after{content:'⏳';position:absolute;bottom:10px;right:14px;font-size:10px}
+.log-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px}
+.log-name{font-size:14px;font-weight:700;color:var(--text);flex:1}
+.log-time{font-family:'Syne Mono',monospace;font-size:10px;color:var(--muted);flex-shrink:0}
+.log-mid{display:flex;gap:7px;align-items:center;margin-bottom:4px;flex-wrap:wrap}
+.log-seg{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--sub);background:var(--card);padding:2px 7px;border:1px solid var(--border)}
+.outcome-tag{font-size:9px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;padding:2px 7px}
+.outcome-tag.warm{background:var(--green-dim);color:#7ee8a2}
+.outcome-tag.cold{background:#2a1a1a;color:#e88080}
+.outcome-tag.callback{background:#2a220e;color:#f0c060}
+.outcome-tag.noanswer{background:#1a1a2a;color:#9090d0}
+.log-note{font-size:11px;color:var(--sub);line-height:1.5}
+.log-extra{font-size:10px;margin-top:3px;font-family:'Syne Mono',monospace}
+.log-delete{position:absolute;top:13px;right:14px;background:none;border:none;color:var(--border);font-size:18px;cursor:pointer;padding:0 0 0 8px;line-height:1;transition:color .15s}
+.log-delete:hover{color:var(--red)}
+
+.eod-wrap{padding:16px}
+.eod-card{background:var(--card);border:1px solid var(--border);padding:16px;margin-bottom:12px}
+.eod-card-title{font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);font-family:'Syne Mono',monospace;margin-bottom:11px}
+.eod-stat-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px}
+.eod-stat-row:last-child{border-bottom:none}
+.eod-stat-lbl{color:var(--sub)}
+.eod-stat-val{font-weight:700;color:var(--text);font-family:'Syne Mono',monospace}
+.eod-stat-val.green{color:var(--green)}.eod-stat-val.amber{color:var(--amber)}.eod-stat-val.red{color:var(--red)}
+.seg-bar-row{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.seg-bar-lbl{font-size:10px;color:var(--sub);width:80px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg-bar-track{flex:1;height:6px;background:var(--border)}
+.seg-bar-fill{height:100%;background:var(--rust);transition:width .4s}
+.seg-bar-num{font-family:'Syne Mono',monospace;font-size:10px;color:var(--muted);width:18px;text-align:right}
+.objection-item{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--border);font-size:11.5px}
+.objection-item:last-child{border-bottom:none}
+.obj-text{color:var(--sub);flex:1;line-height:1.5}
+.obj-who{font-family:'Syne Mono',monospace;font-size:10px;color:var(--muted);margin-left:10px;flex-shrink:0}
+.warm-handoff{padding:10px 0;border-bottom:1px solid var(--border)}
+.warm-handoff:last-child{border-bottom:none}
+.wh-name{font-weight:700;font-size:13px;color:var(--text);margin-bottom:3px}
+.wh-seg{font-size:9px;color:var(--sub);letter-spacing:.12em;text-transform:uppercase;margin-bottom:3px}
+.wh-addr{font-size:11px;color:var(--green)}
+.wh-time{font-size:11px;color:var(--amber)}
+.wh-note{font-size:11px;color:var(--sub);margin-top:2px}
+
+.copy-btn{width:100%;padding:14px;background:transparent;border:1px solid var(--rust);color:var(--rust);font-family:'Syne',sans-serif;font-size:12px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;cursor:pointer;transition:all .15s;margin-top:5px;-webkit-appearance:none}
+.copy-btn:hover{background:var(--rust);color:white}
+.clear-btn{width:100%;padding:11px;background:transparent;border:1px solid var(--border);color:var(--muted);font-family:'Syne',sans-serif;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;margin-top:10px;transition:all .15s;-webkit-appearance:none}
+.clear-btn:hover{border-color:var(--red);color:var(--red)}
+
+.settings-wrap{padding:16px}
+.settings-card{background:var(--card);border:1px solid var(--border);padding:16px;margin-bottom:14px}
+.settings-title{font-size:9px;letter-spacing:.25em;text-transform:uppercase;color:var(--muted);font-family:'Syne Mono',monospace;margin-bottom:14px}
+.settings-desc{font-size:12px;color:var(--sub);line-height:1.7;margin-bottom:12px}
+.settings-desc strong{color:var(--text)}
+.url-input-wrap{display:flex;gap:8px}
+.url-input-wrap input{flex:1;font-size:11px}
+.save-url-btn{padding:11px 14px;background:var(--rust);color:white;border:none;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;letter-spacing:.06em;cursor:pointer;flex-shrink:0;-webkit-appearance:none}
+.status-indicator{display:flex;align-items:center;gap:10px;padding:12px 0;font-size:12px}
+.status-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.status-dot.green{background:var(--green)}.status-dot.red{background:var(--red)}.status-dot.grey{background:var(--muted)}
+.test-btn{width:100%;padding:12px;background:transparent;border:1px solid var(--border);color:var(--sub);font-family:'Syne',sans-serif;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;margin-top:10px;-webkit-appearance:none;transition:all .15s}
+.test-btn:hover{border-color:var(--green);color:var(--green)}
+
+.step-list{list-style:none;counter-reset:steps}
+.step-list li{counter-increment:steps;position:relative;padding:10px 0 10px 36px;border-bottom:1px dashed var(--border);font-size:12px;color:var(--sub);line-height:1.6}
+.step-list li:last-child{border-bottom:none}
+.step-list li::before{content:counter(steps);position:absolute;left:0;top:10px;width:22px;height:22px;background:var(--rust-dim);color:var(--rust);font-family:'Syne Mono',monospace;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.step-list li strong{color:var(--text)}
+.step-list li code{background:var(--input-bg);color:var(--amber);padding:1px 6px;font-family:'Syne Mono',monospace;font-size:11px;border:1px solid var(--border)}
+
+.gas-code{background:var(--input-bg);border:1px solid var(--border);padding:14px;font-family:'Syne Mono',monospace;font-size:10px;color:var(--amber);line-height:1.7;white-space:pre-wrap;word-break:break-all;margin-top:10px;position:relative}
+.copy-code-btn{position:absolute;top:8px;right:8px;background:var(--rust);color:white;border:none;padding:4px 10px;font-family:'Syne Mono',monospace;font-size:9px;cursor:pointer;letter-spacing:.08em}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div><div class="brand">Ikara Scents</div><div class="tool-name">Call Log</div></div>
+  <div class="topbar-right">
+    <div class="date-display" id="dateDisplay"></div>
+    <div id="syncPill" class="sync-pill nourl">Setup Required</div>
+  </div>
+</div>
+
+<div class="queue-banner" id="queueBanner">
+  <span id="queueText">⏳ calls waiting to sync</span>
+  <button class="retry-btn" onclick="retryQueue()">Retry Now</button>
+</div>
+
+<div class="scoreboard">
+  <div class="score-cell"><div class="score-val" id="sc-total">0</div><div class="score-lbl">Calls Today</div></div>
+  <div class="score-cell"><div class="score-val green" id="sc-warm">0</div><div class="score-lbl">Warm Leads</div></div>
+  <div class="score-cell"><div class="score-val amber" id="sc-callback">0</div><div class="score-lbl">Callbacks</div></div>
+  <div class="score-cell"><div class="score-val rust" id="sc-rate">0%</div><div class="score-lbl">Lead Rate</div></div>
+</div>
+
+<div class="progress-wrap">
+  <div class="progress-label"><span>Daily Target: 35 calls</span><span id="progressText">0 / 35</span></div>
+  <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('log')">Log Call</div>
+  <div class="tab" onclick="switchTab('history')">Today</div>
+  <div class="tab" onclick="switchTab('eod')">EOD</div>
+  <div class="tab" onclick="switchTab('settings')">⚙ Setup</div>
+</div>
+
+<!-- LOG CALL TAB -->
+<div class="tab-content active" id="tab-log">
+  <div class="section-hdr">Fill immediately after every call</div>
+  <div class="form-wrap">
+    <div class="form-row">
+      <label>Contact Name / Business Name *</label>
+      <input type="text" id="f-name" placeholder="e.g. Priya / Zen Yoga Studio" autocomplete="off">
+    </div>
+    <div class="form-row form-two">
+      <div>
+        <label>Segment *</label>
+        <select id="f-segment">
+          <option value="">— Select —</option>
+          <option>Wellness / Yoga</option>
+          <option>Corporate / Office</option>
+          <option>Retail / Showroom</option>
+          <option>Hospitality / Hotel</option>
+          <option>Salon / Spa</option>
+          <option>Clinic / Hospital</option>
+          <option>Residential</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div>
+        <label>Call Time</label>
+        <input type="time" id="f-time">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Call Outcome *</label>
+      <div class="outcome-grid">
+        <button class="outcome-btn" data-val="warm" onclick="selectOutcome(this)">✅ Interested<br>Visit Booked</button>
+        <button class="outcome-btn" data-val="callback" onclick="selectOutcome(this)">🔄 Call Back<br>Later</button>
+        <button class="outcome-btn" data-val="noanswer" onclick="selectOutcome(this)">📵 No Answer<br>/ Busy</button>
+        <button class="outcome-btn" data-val="cold" onclick="selectOutcome(this)">❌ Not<br>Interested</button>
+      </div>
+      <input type="hidden" id="f-outcome">
+    </div>
+    <div class="form-row" id="callbackRow" style="display:none">
+      <label>Callback Date & Time</label>
+      <input type="text" id="f-callback" placeholder="e.g. Monday 11am / 17 March 3pm">
+    </div>
+    <div class="form-row">
+      <label>Interest Level</label>
+      <div class="interest-row">
+        <button class="star-btn" data-val="1" onclick="selectInterest(this)">★</button>
+        <button class="star-btn" data-val="2" onclick="selectInterest(this)">★★</button>
+        <button class="star-btn" data-val="3" onclick="selectInterest(this)">★★★</button>
+        <button class="star-btn" data-val="4" onclick="selectInterest(this)">★★★★</button>
+        <button class="star-btn" data-val="5" onclick="selectInterest(this)">★★★★★</button>
+      </div>
+      <input type="hidden" id="f-interest">
+    </div>
+    <div class="form-row">
+      <label>What did they say? (objection / response)</label>
+      <textarea id="f-notes" placeholder="e.g. 'Owner not available, call Thursday' / 'Already have vendor' / 'Interested in woody scents'"></textarea>
+    </div>
+    <div class="form-row" id="visitFields">
+      <label>Visit Address (if visit booked)</label>
+      <input type="text" id="f-address" placeholder="Area / landmark — for field executive">
+      <div style="height:10px"></div>
+      <label>Best Time for Visit</label>
+      <input type="text" id="f-visittime" placeholder="e.g. Tomorrow 11am / weekdays after 5pm">
+    </div>
+    <button class="submit-btn" onclick="submitCall()">+ Log This Call</button>
+  </div>
+</div>
+
+<!-- TODAY TAB -->
+<div class="tab-content" id="tab-history">
+  <div class="section-hdr">
+    <span>All calls today</span>
+    <span id="historyCount" style="color:var(--sub);font-size:9px"></span>
+  </div>
+  <div class="log-wrap" id="logList">
+    <div class="log-empty">No calls logged yet.<br>Use Log Call tab after each call.</div>
+  </div>
+</div>
+
+<!-- EOD TAB -->
+<div class="tab-content" id="tab-eod">
+  <div class="eod-wrap">
+    <div class="eod-card">
+      <div class="eod-card-title">📊 Today's Numbers</div>
+      <div class="eod-stat-row"><span class="eod-stat-lbl">Total Calls</span><span class="eod-stat-val" id="eod-total">0</span></div>
+      <div class="eod-stat-row"><span class="eod-stat-lbl">vs. Target (35)</span><span class="eod-stat-val" id="eod-vs-target">—</span></div>
+      <div class="eod-stat-row"><span class="eod-stat-lbl">Warm Leads</span><span class="eod-stat-val green" id="eod-warm">0</span></div>
+      <div class="eod-stat-row"><span class="eod-stat-lbl">Lead Rate</span><span class="eod-stat-val" id="eod-rate">—</span></div>
+      <div class="eod-stat-row"><span class="eod-stat-lbl">Callbacks</span><span class="eod-stat-val amber" id="eod-callback">0</span></div>
+      <div class="eod-stat-row"><span class="eod-stat-lbl">Not Interested</span><span class="eod-stat-val" id="eod-cold">0</span></div>
+      <div class="eod-stat-row"><span class="eod-stat-lbl">No Answer</span><span class="eod-stat-val" id="eod-noanswer">0</span></div>
+    </div>
+    <div class="eod-card">
+      <div class="eod-card-title">📍 By Segment</div>
+      <div id="segBars"><div style="color:var(--muted);font-size:12px">No data yet</div></div>
+    </div>
+    <div class="eod-card">
+      <div class="eod-card-title">🗣 Objections / Notes</div>
+      <div id="objectionList"><div style="color:var(--muted);font-size:12px;padding:6px 0">None logged</div></div>
+    </div>
+    <div class="eod-card">
+      <div class="eod-card-title">🟢 Warm Leads — Field Handoff</div>
+      <div id="warmLeadsList"><div style="color:var(--muted);font-size:12px;padding:6px 0">No warm leads yet</div></div>
+    </div>
+    <button class="copy-btn" onclick="copyEOD()">📤 Copy EOD Report for WhatsApp</button>
+    <button class="clear-btn" onclick="clearDay()">🗑 Clear Today's Log</button>
+  </div>
+</div>
+
+<!-- SETTINGS TAB -->
+<div class="tab-content" id="tab-settings">
+  <div class="settings-wrap">
+
+    <div class="settings-card">
+      <div class="settings-title">📡 Google Sheet Connection</div>
+      <div class="status-indicator">
+        <div class="status-dot grey" id="statusDot"></div>
+        <span id="statusText" style="color:var(--sub)">Not connected</span>
+      </div>
+      <div class="settings-desc">Paste the Google Apps Script Web App URL below. Once saved, every call logs directly to your Google Sheet — visible to Radhika in real time.</div>
+      <div class="url-input-wrap">
+        <input type="text" id="scriptUrl" placeholder="https://script.google.com/macros/s/...">
+        <button class="save-url-btn" onclick="saveUrl()">Save</button>
+      </div>
+      <button class="test-btn" onclick="testConnection()">Test Connection ▶</button>
+    </div>
+
+    <div class="settings-card">
+      <div class="settings-title">📋 One-Time Setup Instructions</div>
+      <div class="settings-desc">Do this once — takes 15 minutes. After setup, the tool syncs forever automatically.</div>
+      <ol class="step-list">
+        <li>Open <strong>Google Sheets</strong>. Create a new blank sheet. Name it <strong>Ikara Call Log</strong>.</li>
+        <li>Click <strong>Extensions → Apps Script</strong>. A new editor tab opens.</li>
+        <li>Delete all code in the editor. <strong>Copy the Apps Script code below</strong> and paste it in. Press <strong>Ctrl+S</strong> to save.</li>
+        <li>Click <strong>Deploy → New Deployment</strong>. Set Type = <code>Web app</code>. Execute as = <code>Me</code>. Who has access = <code>Anyone</code>. Click <strong>Deploy</strong>.</li>
+        <li>Google asks for permission — click <strong>Allow</strong>. Copy the <strong>Web App URL</strong> it shows you.</li>
+        <li>Come back here. Paste the URL above. Tap <strong>Save</strong>, then <strong>Test Connection</strong>. You should see ✅ Connected.</li>
+        <li>Done! Open the Google Sheet — you will see a header row. Every call logged here will now appear as a new row instantly.</li>
+      </ol>
+    </div>
+
+    <div class="settings-card">
+      <div class="settings-title">📄 Google Apps Script Code — Copy This</div>
+      <div class="settings-desc">Copy everything below and paste it into the Apps Script editor (Step 3 above).</div>
+      <div class="gas-code" id="gasCode">
+<button class="copy-code-btn" onclick="copyGASCode()">Copy Code</button>
+function doPost(e) {
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    var data  = JSON.parse(e.postData.contents);
+
+    // Write header row if sheet is empty
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow([
+        'Timestamp','Date','Call Time','Name','Segment',
+        'Outcome','Interest (1-5)','Notes / Objection',
+        'Visit Address','Best Visit Time','Callback Date','Synced From'
+      ]);
+      sheet.getRange(1,1,1,12).setFontWeight('bold').setBackground('#2c2c2c').setFontColor('#ffffff');
+      sheet.setFrozenRows(1);
+    }
+
+    // Test ping
+    if (data.action === 'test') {
+      return ContentService
+        .createTextOutput(JSON.stringify({status:'ok'}))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // Log call entry
+    if (data.action === 'log' && data.entry) {
+      var entry = data.entry;
+      sheet.appendRow([
+        new Date().toLocaleString('en-IN'),
+        entry.date        || '',
+        entry.time        || '',
+        entry.name        || '',
+        entry.segment     || '',
+        entry.outcome     || '',
+        entry.interest    || '',
+        entry.notes       || '',
+        entry.address     || '',
+        entry.visittime   || '',
+        entry.callback    || '',
+        'Caller App'
+      ]);
+
+      // Colour-code outcome rows
+      var lastRow = sheet.getLastRow();
+      var outcome = (entry.outcome || '').toLowerCase();
+      if (outcome === 'warm') {
+        sheet.getRange(lastRow,1,1,12).setBackground('#1e3d2a');
+      } else if (outcome === 'callback') {
+        sheet.getRange(lastRow,1,1,12).setBackground('#3d2e10');
+      } else if (outcome === 'cold') {
+        sheet.getRange(lastRow,1,1,12).setBackground('#3d1a1a');
+      }
+
+      return ContentService
+        .createTextOutput(JSON.stringify({status:'ok'}))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    return ContentService
+      .createTextOutput(JSON.stringify({status:'error',msg:'unknown action'}))
+      .setMimeType(ContentService.MimeType.JSON);
+
+  } catch(err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({status:'error',msg:err.toString()}))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}</div>
+    </div>
+
+    <div class="settings-card">
+      <div class="settings-title">ℹ About</div>
+      <div class="settings-desc">
+        <strong>Tool 1 of 4</strong> — Caller's Daily Call Log<br>
+        Ikara Scents · Maya Collective · Indore<br>
+        Works offline — entries queue and sync when internet returns.<br>
+        Data saves to this browser AND to your Google Sheet.<br>
+        Today's log auto-resets at midnight each day.<br><br>
+        <strong>Version 1.0 · March 2026</strong>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY_CALLS = 'ikara_calls_' + dayKey();
+const KEY_QUEUE = 'ikara_sync_queue';
+const KEY_URL   = 'ikara_gas_url';
+
+function dayKey() {
+  const d = new Date();
+  return d.getFullYear()+'_'+d.getMonth()+'_'+d.getDate();
+}
+function load(k,def) { try{return JSON.parse(localStorage.getItem(k)||JSON.stringify(def))}catch{return def} }
+function save(k,v)   { localStorage.setItem(k,JSON.stringify(v)) }
+
+let calls     = load(KEY_CALLS, []);
+let queue     = load(KEY_QUEUE, []);
+let scriptUrl = localStorage.getItem(KEY_URL)||'';
+let selOut='', selInt=0;
+
+// Clock
+function tick(){
+  document.getElementById('dateDisplay').textContent =
+    new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+}
+tick(); setInterval(tick,30000);
+
+function prefillTime(){
+  const n=new Date();
+  document.getElementById('f-time').value =
+    String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
+}
+prefillTime();
+
+// URL init
+(function(){
+  if(scriptUrl){
+    document.getElementById('scriptUrl').value = scriptUrl;
+    setSyncPill('ok','● Sheet Connected');
+    setDot('green','Connected — calls will sync to Google Sheet');
+  }
+})();
+
+function saveUrl(){
+  const v=document.getElementById('scriptUrl').value.trim();
+  if(!v.startsWith('https://script.google.com')){ showToast('Paste a valid Script URL','t-red'); return; }
+  scriptUrl=v; localStorage.setItem(KEY_URL,v);
+  setSyncPill('ok','● Sheet Connected');
+  setDot('green','URL saved — tap Test Connection');
+  showToast('URL Saved ✓','t-green');
+  retryQueue();
+}
+
+function setSyncPill(cls,txt){
+  const p=document.getElementById('syncPill');
+  p.className='sync-pill '+cls; p.textContent=txt;
+}
+function setDot(col,txt){
+  document.getElementById('statusDot').className='status-dot '+col;
+  document.getElementById('statusText').textContent=txt;
+}
+
+async function testConnection(){
+  if(!scriptUrl){ showToast('Paste URL in Setup tab first','t-red'); return; }
+  showToast('Testing…','t-amber');
+  try{
+    const r=await fetch(scriptUrl,{method:'POST',body:JSON.stringify({action:'test'})});
+    const d=await r.json();
+    if(d.status==='ok'){ showToast('Connected ✅','t-green'); setSyncPill('ok','● Sheet Connected'); setDot('green','Connected — live sync active'); }
+    else throw 0;
+  } catch{ showToast('Connection failed ✗','t-red'); setSyncPill('nosync','✗ Not Syncing'); setDot('red','Failed — check URL, redeploy if needed'); }
+}
+
+// Outcome / Interest
+function selectOutcome(btn){
+  document.querySelectorAll('.outcome-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected'); selOut=btn.dataset.val;
+  document.getElementById('f-outcome').value=selOut;
+  document.getElementById('callbackRow').style.display = selOut==='callback'?'block':'none';
+}
+function selectInterest(btn){
+  const v=parseInt(btn.dataset.val);
+  document.querySelectorAll('.star-btn').forEach((b,i)=>b.classList.toggle('active',i<v));
+  selInt=v; document.getElementById('f-interest').value=v;
+}
+
+// Submit
+function submitCall(){
+  const name=document.getElementById('f-name').value.trim();
+  if(!name){ showToast('Enter a name','t-red'); return; }
+  if(!selOut){ showToast('Select outcome','t-red'); return; }
+  const entry={
+    id:Date.now(), date:new Date().toLocaleDateString('en-IN'),
+    time:document.getElementById('f-time').value, name,
+    segment:document.getElementById('f-segment').value,
+    outcome:selOut, interest:selInt,
+    notes:document.getElementById('f-notes').value.trim(),
+    address:document.getElementById('f-address').value.trim(),
+    visittime:document.getElementById('f-visittime').value.trim(),
+    callback:document.getElementById('f-callback').value.trim(),
+    synced:false, ts:new Date().toISOString()
+  };
+  calls.unshift(entry); save(KEY_CALLS,calls);
+  resetForm(); updateAll(); syncEntry(entry);
+  const msgs={warm:'🟢 Warm Lead Logged!',callback:'🔄 Callback Noted',noanswer:'📵 Logged',cold:'❌ Logged'};
+  const cols={warm:'t-green',callback:'t-amber',noanswer:'t-grey',cold:'t-grey'};
+  showToast(msgs[selOut]||'Logged',cols[selOut]||'t-grey');
+  prefillTime();
+}
+
+function resetForm(){
+  ['f-name','f-notes','f-address','f-visittime','f-callback'].forEach(id=>{document.getElementById(id).value='';});
+  document.getElementById('f-segment').value='';
+  document.querySelectorAll('.outcome-btn').forEach(b=>b.classList.remove('selected'));
+  document.querySelectorAll('.star-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('callbackRow').style.display='none';
+  selOut=''; selInt=0;
+}
+
+// Sync
+async function syncEntry(entry){
+  if(!scriptUrl){ addToQueue(entry); return; }
+  try{
+    const r=await fetch(scriptUrl,{method:'POST',body:JSON.stringify({action:'log',entry})});
+    const d=await r.json();
+    if(d.status==='ok'){ markSynced(entry.id); setSyncPill('ok','● Synced '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})); }
+    else throw 0;
+  } catch{ addToQueue(entry); }
+}
+
+function addToQueue(entry){
+  if(!queue.find(e=>e.id===entry.id)){ queue.push(entry); save(KEY_QUEUE,queue); }
+  updateQueueBanner();
+}
+
+function markSynced(id){
+  const i=calls.findIndex(c=>c.id===id);
+  if(i!==-1){ calls[i].synced=true; save(KEY_CALLS,calls); }
+  queue=queue.filter(e=>e.id!==id); save(KEY_QUEUE,queue);
+  updateQueueBanner(); buildLog();
+}
+
+function updateQueueBanner(){
+  const b=document.getElementById('queueBanner');
+  if(queue.length){ b.classList.add('show'); document.getElementById('queueText').textContent=`⏳ ${queue.length} call${queue.length>1?'s':''} waiting to sync`; setSyncPill('queue','⏳ '+queue.length+' queued'); }
+  else{ b.classList.remove('show'); }
+}
+
+async function retryQueue(){
+  if(!scriptUrl||!queue.length) return;
+  for(const e of [...queue]) await syncEntry(e);
+}
+setInterval(retryQueue,120000);
+
+// Tabs
+function switchTab(name){
+  const n=['log','history','eod','settings'];
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',n[i]===name));
+  document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if(name==='eod') buildEOD();
+  if(name==='history') buildLog();
+}
+
+// Scoreboard
+function updateScoreboard(){
+  const t=calls.length, w=calls.filter(c=>c.outcome==='warm').length;
+  const cb=calls.filter(c=>c.outcome==='callback').length;
+  const r=t>0?Math.round((w/t)*100):0;
+  document.getElementById('sc-total').textContent=t;
+  document.getElementById('sc-warm').textContent=w;
+  document.getElementById('sc-callback').textContent=cb;
+  document.getElementById('sc-rate').textContent=r+'%';
+  const pct=Math.min((t/35)*100,100);
+  const fill=document.getElementById('progressFill');
+  fill.style.width=pct+'%'; fill.className='progress-fill'+(t>=35?' done':'');
+  document.getElementById('progressText').textContent=t+' / 35';
+}
+
+// Log list
+function buildLog(){
+  const el=document.getElementById('logList');
+  document.getElementById('historyCount').textContent=calls.length+' calls';
+  if(!calls.length){ el.innerHTML='<div class="log-empty">No calls yet today.<br>Use Log Call tab after each call.</div>'; return; }
+  const oL={warm:'Warm Lead',cold:'Not Interested',callback:'Callback',noanswer:'No Answer'};
+  const stars=n=>n?'★'.repeat(n)+'☆'.repeat(5-n):'';
+  el.innerHTML=calls.map(c=>`
+    <div class="log-entry ${c.outcome==='warm'?'warm-lead':c.outcome==='callback'?'callback-lead':''} ${c.synced?'is-synced':'is-pending'}">
+      <button class="log-delete" onclick="deleteCall(${c.id})">×</button>
+      <div class="log-top"><div class="log-name">${c.name}</div><div class="log-time">${c.time||''}</div></div>
+      <div class="log-mid">
+        ${c.segment?`<span class="log-seg">${c.segment}</span>`:''}
+        <span class="outcome-tag ${c.outcome}">${oL[c.outcome]||c.outcome}</span>
+        ${c.interest?`<span style="color:var(--amber);font-size:11px">${stars(c.interest)}</span>`:''}
+      </div>
+      ${c.notes?`<div class="log-note">${c.notes}</div>`:''}
+      ${c.callback?`<div class="log-extra" style="color:var(--amber)">↩ ${c.callback}</div>`:''}
+      ${c.address?`<div class="log-extra" style="color:var(--green)">📍 ${c.address}${c.visittime?' · '+c.visittime:''}</div>`:''}
+    </div>`).join('');
+}
+
+function deleteCall(id){
+  if(!confirm('Delete this entry?')) return;
+  calls=calls.filter(c=>c.id!==id); save(KEY_CALLS,calls); updateAll();
+}
+
+// EOD
+function buildEOD(){
+  const t=calls.length, w=calls.filter(c=>c.outcome==='warm').length;
+  const cold=calls.filter(c=>c.outcome==='cold').length;
+  const cb=calls.filter(c=>c.outcome==='callback').length;
+  const na=calls.filter(c=>c.outcome==='noanswer').length;
+  const r=t>0?Math.round((w/t)*100):0;
+  document.getElementById('eod-total').textContent=t;
+  document.getElementById('eod-warm').textContent=w;
+  document.getElementById('eod-callback').textContent=cb;
+  document.getElementById('eod-cold').textContent=cold;
+  document.getElementById('eod-noanswer').textContent=na;
+  document.getElementById('eod-rate').textContent=t>0?r+'%':'—';
+  const vs=document.getElementById('eod-vs-target');
+  if(t>=35){vs.textContent='✅ Target met!';vs.className='eod-stat-val green';}
+  else{vs.textContent=(35-t)+' more needed';vs.className='eod-stat-val amber';}
+  // Segments
+  const segs={};
+  calls.forEach(c=>{if(c.segment)segs[c.segment]=(segs[c.segment]||0)+1;});
+  const mx=Math.max(...Object.values(segs),1);
+  document.getElementById('segBars').innerHTML=!Object.keys(segs).length
+    ?'<div style="color:var(--muted);font-size:12px">No segment data</div>'
+    :Object.entries(segs).sort((a,b)=>b[1]-a[1]).map(([s,n])=>`
+        <div class="seg-bar-row">
+          <div class="seg-bar-lbl">${s.split('/')[0].trim()}</div>
+          <div class="seg-bar-track"><div class="seg-bar-fill" style="width:${Math.round(n/mx*100)}%"></div></div>
+          <div class="seg-bar-num">${n}</div>
+        </div>`).join('');
+  // Objections
+  const obj=calls.filter(c=>c.notes&&(c.outcome==='cold'||c.outcome==='callback'));
+  document.getElementById('objectionList').innerHTML=!obj.length
+    ?'<div style="color:var(--muted);font-size:12px;padding:6px 0">None logged</div>'
+    :obj.map(c=>`<div class="objection-item"><span class="obj-text">${c.notes}</span><span class="obj-who">${c.name.split(' ')[0]}</span></div>`).join('');
+  // Warm leads
+  const wl=calls.filter(c=>c.outcome==='warm');
+  document.getElementById('warmLeadsList').innerHTML=!wl.length
+    ?'<div style="color:var(--muted);font-size:12px;padding:6px 0">No warm leads yet</div>'
+    :wl.map(c=>`<div class="warm-handoff">
+        <div class="wh-name">${c.name}</div>
+        ${c.segment?`<div class="wh-seg">${c.segment}</div>`:''}
+        ${c.address?`<div class="wh-addr">📍 ${c.address}</div>`:''}
+        ${c.visittime?`<div class="wh-time">⏰ ${c.visittime}</div>`:''}
+        ${c.notes?`<div class="wh-note">${c.notes}</div>`:''}
+      </div>`).join('');
+}
+
+// Copy EOD WhatsApp
+function copyEOD(){
+  const t=calls.length, w=calls.filter(c=>c.outcome==='warm').length;
+  const cb=calls.filter(c=>c.outcome==='callback').length;
+  const cold=calls.filter(c=>c.outcome==='cold').length;
+  const na=calls.filter(c=>c.outcome==='noanswer').length;
+  const r=t>0?Math.round((w/t)*100):0;
+  const ds=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});
+  let msg=`📞 *IKARA SCENTS — CALL REPORT*\n📅 ${ds}\n\n*NUMBERS*\nTotal Calls: ${t}/35 ${t>=35?'✅':'⚠️'}\nWarm Leads: ${w}\nLead Rate: ${r}%\nCallbacks: ${cb}\nNot Interested: ${cold}\nNo Answer: ${na}\n\n`;
+  const wl=calls.filter(c=>c.outcome==='warm');
+  if(wl.length){
+    msg+=`*WARM LEADS FOR FIELD VISIT*\n`;
+    wl.forEach((c,i)=>{
+      msg+=`${i+1}. *${c.name}*`;
+      if(c.segment) msg+=` (${c.segment})`;
+      if(c.address) msg+=`\n   📍 ${c.address}`;
+      if(c.visittime) msg+=`\n   ⏰ ${c.visittime}`;
+      if(c.notes) msg+=`\n   💬 ${c.notes}`;
+      msg+='\n';
+    });
+    msg+='\n';
+  }
+  const obj=calls.filter(c=>c.notes&&c.outcome==='cold');
+  if(obj.length){ msg+=`*OBJECTIONS HEARD*\n`; obj.forEach(c=>msg+=`• ${c.notes}\n`); msg+='\n'; }
+  const segs={};
+  calls.forEach(c=>{if(c.segment)segs[c.segment]=(segs[c.segment]||0)+1;});
+  if(Object.keys(segs).length){ msg+=`*BY SEGMENT*\n`; Object.entries(segs).sort((a,b)=>b[1]-a[1]).forEach(([s,n])=>msg+=`${s}: ${n}\n`); }
+  const cbs=calls.filter(c=>c.outcome==='callback'&&c.callback);
+  if(cbs.length){ msg+=`\n*CALLBACKS SCHEDULED*\n`; cbs.forEach(c=>msg+=`• ${c.name} — ${c.callback}\n`); }
+  navigator.clipboard.writeText(msg).then(()=>showToast('Copied ✓ Paste to WhatsApp','t-green')).catch(()=>{
+    const ta=document.createElement('textarea'); ta.value=msg; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); showToast('Copied ✓','t-green');
+  });
+}
+
+// Copy GAS code
+function copyGASCode(){
+  const code=document.getElementById('gasCode').innerText.replace('Copy Code','').trim();
+  navigator.clipboard.writeText(code).then(()=>showToast('Script Code Copied ✓','t-green')).catch(()=>{
+    const ta=document.createElement('textarea'); ta.value=code; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); showToast('Copied ✓','t-green');
+  });
+}
+
+function clearDay(){
+  if(!confirm('Clear ALL calls today? Data in Google Sheet is safe.')) return;
+  calls=[]; save(KEY_CALLS,calls); updateAll();
+}
+
+// Toast
+function showToast(msg,cls='t-grey'){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='toast show '+cls;
+  clearTimeout(t._t); t._t=setTimeout(()=>t.className='toast '+cls,2400);
+}
+
+function updateAll(){ updateScoreboard(); buildLog(); updateQueueBanner(); if(document.getElementById('tab-eod').classList.contains('active')) buildEOD(); }
+updateAll();
+</script>
+</body>
+</html>
